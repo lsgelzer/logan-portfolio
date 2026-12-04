@@ -4,8 +4,6 @@ import { loadHomePageData } from '@/sanity/lib/loadData'
 export default async function sitemap() {
   const { profile } = await loadHomePageData()
   const base = profile.url
-  // Bump these when page content changes; a build timestamp tells crawlers
-  // every page changed on every deploy, which erodes trust in lastmod.
   const homeUpdated = new Date('2026-11-19')
   const pagesUpdated = new Date('2026-11-19')
   return [
