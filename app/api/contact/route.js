@@ -42,7 +42,7 @@ async function getAccessToken() {
   const clientId = process.env.GOOGLE_CLIENT_ID
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET
   const refreshToken =
-    process.env.GOOGLE_REFRESH_TOKEN_PRIMARY || process.env.GOOGLE_REFRESH_TOKEN_HELLO
+    process.env.GOOGLE_REFRESH_TOKEN_EMAIL || process.env.GOOGLE_REFRESH_TOKEN_PRIMARY
 
   if (!clientId || !clientSecret || !refreshToken) {
     return null
@@ -129,6 +129,9 @@ async function sendViaGmail(formData) {
 /**
  * POST /api/contact
  * Handles contact form submissions
+ *
+ * Uses logan.gelzer@gmail.com (GOOGLE_REFRESH_TOKEN_EMAIL) to send emails
+ * TO hello@logangelzer.com with Reply-To set to the visitor's email.
  */
 export async function POST(request) {
   try {

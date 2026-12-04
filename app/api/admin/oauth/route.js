@@ -6,34 +6,51 @@ import { NextResponse } from 'next/server'
  * This route helps obtain Google OAuth refresh tokens for calendar and email access.
  * Protected by ADMIN_SECRET environment variable.
  *
+ * Three accounts:
+ * 1. hello@logangelzer.com (Calendar) - creates events, checks free/busy
+ * 2. logan.gelzer@gmail.com (Email) - sends contact form emails
+ * 3. lsgelzer7@gmail.com (Busy times) - checked for scheduling conflicts
+ *
  * Usage:
  * 1. Set up Google Cloud project and OAuth credentials
  * 2. Set ADMIN_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET env vars
- * 3. Visit /api/admin/oauth?secret=YOUR_ADMIN_SECRET&account=primary (or personal)
- * 4. Authorize the Google account
- * 5. Copy the refresh token to your Vercel env vars
- *
- * NOTE: The primary account (logan.gelzer@gmail.com) needs gmail.send scope for contact form emails.
- * If you authorized before this update, re-authorize to add the scope.
+ * 3. Visit /api/admin/oauth?secret=YOUR_ADMIN_SECRET
+ * 4. Authorize each account
+ * 5. Copy the refresh tokens to your Vercel env vars
  */
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
-const CALENDAR_SCOPES = [
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/calendar.events',
-]
-
-const GMAIL_SCOPES = [
-  'https://www.googleapis.com/auth/gmail.send',
-]
-
-function getScopesForAccount(account) {
-  if (account === 'primary') {
-    return [...CALENDAR_SCOPES, ...GMAIL_SCOPES].join(' ')
-  }
-  return CALENDAR_SCOPES.join(' ')
+const ACCOUNT_CONFIG = {
+  hello: {
+    email: 'hello@logangelzer.com',
+    label: 'Calendar',
+    description: 'Creates booking events with Google Meet',
+    scopes: [
+      'https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/calendar.events',
+    ],
+    envVar: 'GOOGLE_REFRESH_TOKEN_HELLO',
+  },
+  email: {
+    email: 'logan.gelzer@gmail.com',
+    label: 'Email',
+    description: 'Sends contact form emails',
+    scopes: [
+      'https://www.googleapis.com/auth/gmail.send',
+    ],
+    envVar: 'GOOGLE_REFRESH_TOKEN_EMAIL',
+  },
+  personal: {
+    email: 'lsgelzer7@gmail.com',
+    label: 'Busy times',
+    description: 'Checked for scheduling conflicts',
+    scopes: [
+      'https://www.googleapis.com/auth/calendar.readonly',
+    ],
+    envVar: 'GOOGLE_REFRESH_TOKEN_PERSONAL',
+  },
 }
 
 function getBaseUrl(request) {
@@ -104,15 +121,8 @@ export async function GET(request) {
         )
       }
 
-      const envVar =
-        parsedState.account === 'primary'
-          ? 'GOOGLE_REFRESH_TOKEN_PRIMARY'
-          : 'GOOGLE_REFRESH_TOKEN_PERSONAL'
-
-      const accountEmail =
-        parsedState.account === 'primary'
-          ? 'logan.gelzer@gmail.com'
-          : 'lsgelzer7@gmail.com'
+      const config = ACCOUNT_CONFIG[parsedState.account]
+      const envVar = config?.envVar || 'GOOGLE_REFRESH_TOKEN'
 
       return new NextResponse(
         `<!DOCTYPE html>
@@ -124,11 +134,12 @@ export async function GET(request) {
     pre { background: #f5f5f5; padding: 16px; border-radius: 8px; overflow-x: auto; word-break: break-all; white-space: pre-wrap; }
     .success { color: #059669; }
     code { font-size: 14px; }
+    .label { display: inline-block; background: #e5e7eb; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 8px; }
   </style>
 </head>
 <body>
   <h1 class="success">✓ OAuth Authorization Successful</h1>
-  <p>Account: <strong>${accountEmail}</strong> (${parsedState.account})</p>
+  <p>Account: <strong>${config?.email || parsedState.account}</strong> <span class="label">${config?.label || ''}</span></p>
   <h2>Refresh Token</h2>
   <p>Add this to your Vercel environment variables as:</p>
   <pre><code>${envVar}=${tokens.refresh_token}</code></pre>
@@ -140,6 +151,7 @@ export async function GET(request) {
     <li>Add the environment variable shown above</li>
     <li>Redeploy your project</li>
   </ol>
+  <p><a href="/api/admin/oauth?secret=${encodeURIComponent(parsedState.secret)}">← Authorize another account</a></p>
 </body>
 </html>`,
         {
@@ -158,7 +170,7 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  if (!account || !['primary', 'personal'].includes(account)) {
+  if (!account || !ACCOUNT_CONFIG[account]) {
     return new NextResponse(
       `<!DOCTYPE html>
 <html>
@@ -167,18 +179,34 @@ export async function GET(request) {
   <style>
     body { font-family: system-ui; max-width: 600px; margin: 40px auto; padding: 20px; }
     a { color: #059669; }
-    .btn { display: inline-block; background: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; margin: 8px 8px 8px 0; }
+    .btn { display: block; background: #059669; color: white; padding: 16px 24px; text-decoration: none; border-radius: 8px; margin: 12px 0; }
+    .btn:hover { background: #047857; }
+    .btn small { display: block; font-weight: normal; opacity: 0.9; margin-top: 4px; }
+    .note { background: #fef3c7; padding: 12px 16px; border-radius: 8px; margin-top: 24px; font-size: 14px; }
   </style>
 </head>
 <body>
-  <h1>Google Calendar OAuth Setup</h1>
-  <p>Select which account to authorize:</p>
-  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=primary">
-    logan.gelzer@gmail.com (Primary)
+  <h1>Google OAuth Setup</h1>
+  <p>Authorize each account to enable booking and contact form features:</p>
+  
+  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=hello">
+    hello@logangelzer.com (Calendar)
+    <small>Creates booking events with Google Meet</small>
   </a>
+  
+  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=email">
+    logan.gelzer@gmail.com (Email)
+    <small>Sends contact form emails</small>
+  </a>
+  
   <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=personal">
-    lsgelzer7@gmail.com (Secondary)
+    lsgelzer7@gmail.com (Busy times)
+    <small>Checked for scheduling conflicts</small>
   </a>
+  
+  <div class="note">
+    <strong>Note:</strong> Booking works with only the calendar tokens. Contact form works with only the email token. Each feature fails gracefully when its token is missing.
+  </div>
 </body>
 </html>`,
       {
@@ -187,6 +215,7 @@ export async function GET(request) {
     )
   }
 
+  const config = ACCOUNT_CONFIG[account]
   const baseUrl = getBaseUrl(request)
   const redirectUri = `${baseUrl}/api/admin/oauth`
 
@@ -198,16 +227,11 @@ export async function GET(request) {
   authUrl.searchParams.set('client_id', clientId)
   authUrl.searchParams.set('redirect_uri', redirectUri)
   authUrl.searchParams.set('response_type', 'code')
-  authUrl.searchParams.set('scope', getScopesForAccount(account))
+  authUrl.searchParams.set('scope', config.scopes.join(' '))
   authUrl.searchParams.set('access_type', 'offline')
-  authUrl.searchParams.set('prompt', 'consent select_account')
+  authUrl.searchParams.set('prompt', 'consent')
   authUrl.searchParams.set('state', authState)
-
-  if (account === 'primary') {
-    authUrl.searchParams.set('login_hint', 'logan.gelzer@gmail.com')
-  } else {
-    authUrl.searchParams.set('login_hint', 'lsgelzer7@gmail.com')
-  }
+  authUrl.searchParams.set('login_hint', config.email)
 
   return NextResponse.redirect(authUrl.toString())
 }

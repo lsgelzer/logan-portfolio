@@ -9,13 +9,16 @@ function isCalendarConfigured() {
   return Boolean(
     process.env.GOOGLE_CLIENT_ID &&
     process.env.GOOGLE_CLIENT_SECRET &&
-    (process.env.GOOGLE_REFRESH_TOKEN_PRIMARY || process.env.GOOGLE_REFRESH_TOKEN_HELLO)
+    process.env.GOOGLE_REFRESH_TOKEN_HELLO
   )
 }
 
 /**
  * GET /api/booking/availability
  * Returns available booking slots for the next booking window
+ *
+ * Uses hello@logangelzer.com (GOOGLE_REFRESH_TOKEN_HELLO) to check
+ * free/busy across both calendars.
  */
 export async function GET(request) {
   try {
@@ -32,9 +35,9 @@ export async function GET(request) {
         const { getAccessTokens, getFreeBusy } = await import('@/lib/google-calendar')
         const tokens = await getAccessTokens()
 
-        if (tokens.primary) {
+        if (tokens.hello) {
           const calendarIds = [calendars.primary, calendars.secondary].filter(Boolean)
-          busyPeriods = await getFreeBusy(tokens.primary, calendarIds, now, endDate)
+          busyPeriods = await getFreeBusy(tokens.hello, calendarIds, now, endDate)
           calendarConnected = true
         }
       } catch (calendarError) {

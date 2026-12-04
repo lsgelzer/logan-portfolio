@@ -5,37 +5,50 @@ This guide walks you through setting up the custom booking system and contact fo
 ## Overview
 
 The site uses Google APIs for:
-- **Calendar** — Check availability across two calendars, create events with Google Meet
+- **Calendar** — Check availability, create events with Google Meet
 - **Gmail** — Send contact form inquiries via email
 
-Both features use the same OAuth credentials but require different scopes.
+## Three-Account Setup
 
-## Account Roles
+| Account | Role | Scopes | Env Var |
+|---------|------|--------|---------|
+| `hello@logangelzer.com` | **Calendar** | calendar.readonly, calendar.events | `GOOGLE_REFRESH_TOKEN_HELLO` |
+| `logan.gelzer@gmail.com` | **Email** | gmail.send | `GOOGLE_REFRESH_TOKEN_EMAIL` |
+| `lsgelzer7@gmail.com` | **Busy times** | calendar.readonly | `GOOGLE_REFRESH_TOKEN_PERSONAL` |
 
-| Account | Role | Scopes |
-|---------|------|--------|
-| `logan.gelzer@gmail.com` | **Primary** | Calendar (read/write), Gmail (send) |
-| `lsgelzer7@gmail.com` | Secondary | Calendar (read-only) |
-
-The **primary account** (logan.gelzer@gmail.com):
-- Creates calendar events with Google Meet links
+### hello@logangelzer.com (Calendar)
+- Has Google account and Google Calendar (but no Gmail)
+- Creates booking events with Google Meet as organizer
 - Checks free/busy across both calendars
+- Uses `'primary'` calendar ID
+
+### logan.gelzer@gmail.com (Email)
 - Sends contact form emails via Gmail API
+- Emails sent TO hello@logangelzer.com
+- Reply-To set to visitor's email
+- Display name: "Logan Gelzer"
 
-The **secondary account** (lsgelzer7@gmail.com):
-- Added as attendee to meetings
+### lsgelzer7@gmail.com (Busy times)
 - Checked for scheduling conflicts
+- Added as attendee to booking events
+- Calendar read-only access
 
-**Public contact email**: hello@logangelzer.com (used in site copy, event descriptions, and as the "To" address for contact form emails)
+**Public contact email**: hello@logangelzer.com (shown on site, event descriptions)
+
+---
+
+## Independent Features
+
+- **Booking** works with only the calendar tokens set (`GOOGLE_REFRESH_TOKEN_HELLO` required, `GOOGLE_REFRESH_TOKEN_PERSONAL` optional)
+- **Contact form** works with only the email token set (`GOOGLE_REFRESH_TOKEN_EMAIL`)
+- Each feature fails gracefully when its token is missing, showing a fallback
 
 ---
 
 ## Prerequisites
 
 - Access to the Google Cloud Console
-- Access to both Google accounts:
-  - `logan.gelzer@gmail.com` (primary — creates events, sends emails)
-  - `lsgelzer7@gmail.com` (secondary — added as attendee)
+- Access to all three Google accounts
 - Access to Vercel dashboard for environment variables
 
 ---
@@ -66,12 +79,12 @@ The **secondary account** (lsgelzer7@gmail.com):
 2. Select **External** user type → **Create**
 3. Fill in the **App information**:
    - **App name**: `Logan Gelzer Booking`
-   - **User support email**: `logan.gelzer@gmail.com`
+   - **User support email**: `hello@logangelzer.com`
    - **App logo**: (optional)
 4. Under **App domain**, add:
    - **Application home page**: `https://logangelzer.com`
 5. **Developer contact information**:
-   - Email: `logan.gelzer@gmail.com`
+   - Email: `hello@logangelzer.com`
 6. Click **Save and Continue**
 
 ### Add Scopes
@@ -90,13 +103,13 @@ The **secondary account** (lsgelzer7@gmail.com):
 ### Add Test Users
 
 10. Click **Add Users**
-11. Add both email addresses:
+11. Add all three email addresses:
+    - `hello@logangelzer.com`
     - `logan.gelzer@gmail.com`
     - `lsgelzer7@gmail.com`
 12. Click **Save and Continue** → **Back to Dashboard**
 
 > **Note**: While the app is in "Testing" mode, only these test users can authorize.
-> To allow anyone to use the booking form, you'll need to publish the app (see Step 7).
 
 ---
 
@@ -152,65 +165,44 @@ openssl rand -hex 32
 
 After deploying with the environment variables:
 
-### Authorize the primary account (Calendar + Gmail)
-
 1. Visit this URL (replace `YOUR_ADMIN_SECRET`):
    ```
    https://logangelzer.com/api/admin/oauth?secret=YOUR_ADMIN_SECRET
    ```
 
-2. Click **"logan.gelzer@gmail.com (Primary)"**
+2. You'll see three buttons. Click each one and authorize:
 
-3. Sign in with the `logan.gelzer@gmail.com` Google account
+### hello@logangelzer.com (Calendar)
+- Click **"hello@logangelzer.com (Calendar)"**
+- Sign in with the hello@ Google account
+- Authorize calendar access
+- Copy the token and add to Vercel as `GOOGLE_REFRESH_TOKEN_HELLO`
 
-4. Review the permissions:
-   - See and download your calendars
-   - See, edit, share, and delete calendars you can access
-   - Send email on your behalf
+### logan.gelzer@gmail.com (Email)
+- Click **"logan.gelzer@gmail.com (Email)"**
+- Sign in with the logan.gelzer@ account
+- Authorize Gmail send access
+- Copy the token and add to Vercel as `GOOGLE_REFRESH_TOKEN_EMAIL`
 
-5. Click **Allow**
-
-6. Copy the refresh token shown on the success page
-
-7. Add it to Vercel as:
-   ```
-   GOOGLE_REFRESH_TOKEN_PRIMARY=<the refresh token>
-   ```
-
-### Authorize the secondary account (Calendar only)
-
-8. Go back to the OAuth URL and click **"lsgelzer7@gmail.com (Secondary)"**
-
-9. Sign in and authorize (this one only requests calendar access)
-
-10. Add the token to Vercel as:
-    ```
-    GOOGLE_REFRESH_TOKEN_PERSONAL=<the refresh token>
-    ```
+### lsgelzer7@gmail.com (Busy times)
+- Click **"lsgelzer7@gmail.com (Busy times)"**
+- Sign in with the lsgelzer7@ account
+- Authorize calendar read access
+- Copy the token and add to Vercel as `GOOGLE_REFRESH_TOKEN_PERSONAL`
 
 ---
 
 ## Step 7: Final Steps
 
-1. **Redeploy** the Vercel project after adding all 5 environment variables
+1. **Redeploy** the Vercel project after adding all tokens
 
 2. **Test the booking flow** at `/book`:
    - You should see available time slots
-   - Book a test slot to verify it creates an event
+   - Book a test slot to verify it creates an event on hello@'s calendar
 
 3. **Test the contact form**:
    - Submit a test inquiry
-   - Check that hello@logangelzer.com receives the email (via forwarding from logan.gelzer@gmail.com)
-
-### Publish the OAuth App (Optional)
-
-If the app is still in "Testing" mode, only the two test users can authorize.
-This is fine for the booking system (Logan uses it), but if you want the contact
-form to work without any OAuth errors, you may want to publish:
-
-1. Go to **OAuth consent screen** → **Publishing status**
-2. Click **Publish App**
-3. For sensitive scopes, Google may require verification
+   - Check that hello@logangelzer.com receives the email
 
 ---
 
@@ -221,24 +213,24 @@ form to work without any OAuth errors, you may want to publish:
 | `GOOGLE_CLIENT_ID` | Yes | OAuth Client ID |
 | `GOOGLE_CLIENT_SECRET` | Yes | OAuth Client Secret |
 | `ADMIN_SECRET` | Yes | Secret for `/api/admin/oauth` route |
-| `GOOGLE_REFRESH_TOKEN_PRIMARY` | Yes | Refresh token for logan.gelzer@gmail.com |
-| `GOOGLE_REFRESH_TOKEN_PERSONAL` | Yes | Refresh token for lsgelzer7@gmail.com |
-| `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | No | Google Analytics 4 (e.g., `G-XXXXXXXXXX`) |
-| `NEXT_PUBLIC_BOOKING_URL` | No | Override booking URL (default: `/book`) |
-| `NEXT_PUBLIC_FORM_ENDPOINT` | No | Override contact form (default: `/api/contact`) |
+| `GOOGLE_REFRESH_TOKEN_HELLO` | For booking | Refresh token for hello@logangelzer.com |
+| `GOOGLE_REFRESH_TOKEN_EMAIL` | For contact | Refresh token for logan.gelzer@gmail.com |
+| `GOOGLE_REFRESH_TOKEN_PERSONAL` | Optional | Refresh token for lsgelzer7@gmail.com |
 
-**Legacy support**: `GOOGLE_REFRESH_TOKEN_HELLO` is still accepted as a fallback for `GOOGLE_REFRESH_TOKEN_PRIMARY`.
+**Legacy support**: `GOOGLE_REFRESH_TOKEN_PRIMARY` is accepted as a fallback for `GOOGLE_REFRESH_TOKEN_EMAIL`.
 
 ---
 
-## OAuth Scopes Reference
+## OAuth Scopes by Account
 
-### logan.gelzer@gmail.com (Primary)
+### hello@logangelzer.com (Calendar)
 - `calendar.readonly` — Check availability
 - `calendar.events` — Create events with Google Meet
+
+### logan.gelzer@gmail.com (Email)
 - `gmail.send` — Send contact form emails
 
-### lsgelzer7@gmail.com (Secondary)
+### lsgelzer7@gmail.com (Busy times)
 - `calendar.readonly` — Check availability only
 
 ---
@@ -293,16 +285,16 @@ Edit `lib/booking-config.js` to customize:
 
 ### Booking Flow
 1. Visitor selects a slot on `/book`
-2. `/api/booking/availability` checks free/busy across both calendars
-3. `/api/booking/create` creates the event on logan.gelzer@gmail.com's calendar
-4. Event includes Google Meet link and lsgelzer7@gmail.com as attendee
+2. `/api/booking/availability` checks free/busy via hello@'s token
+3. `/api/booking/create` creates the event on hello@'s calendar
+4. Event includes Google Meet link and lsgelzer7@ as attendee
 5. Event description shows hello@logangelzer.com as contact
 
 ### Contact Form Flow
 1. Visitor submits the contact form
-2. `/api/contact` sends email via Gmail API using logan.gelzer@gmail.com
-3. Email is sent TO hello@logangelzer.com (which forwards to logan.gelzer@gmail.com)
-4. Reply-To is set to the visitor's email address
+2. `/api/contact` sends email via Gmail API using logan.gelzer@'s token
+3. Email sent FROM logan.gelzer@gmail.com TO hello@logangelzer.com
+4. Reply-To set to visitor's email address
 
 ---
 
@@ -310,22 +302,21 @@ Edit `lib/booking-config.js` to customize:
 
 ### "Calendar integration not configured"
 - The `/book` page shows an email fallback
-- Check that all 5 environment variables are set in Vercel
+- Check that `GOOGLE_REFRESH_TOKEN_HELLO` is set in Vercel
 - Redeploy after adding variables
 
 ### "Email service not configured"
 - Contact form shows mailto fallback
-- Check `GOOGLE_REFRESH_TOKEN_PRIMARY` is set
-- Re-authorize logan.gelzer@gmail.com if you added Gmail scope later
+- Check that `GOOGLE_REFRESH_TOKEN_EMAIL` is set
+- Re-authorize logan.gelzer@gmail.com if needed
 
 ### "Access blocked: This app's request is invalid"
 - The redirect URI doesn't match what's in Google Cloud Console
 - Add the exact URI shown in the error to your OAuth client
 
 ### Need to re-authorize an account
-- If you change scopes (like adding Gmail), you must re-authorize
-- Visit `/api/admin/oauth?secret=...` and authorize again
-- The new token will have the updated scopes
+- Visit `/api/admin/oauth?secret=...` and click the account to authorize
+- The new token will replace the old one
 
 ### Rate limiting
 - Booking: 10 requests/hour per IP
