@@ -57,5 +57,11 @@ export default async function sitemap() {
       changeFrequency: 'weekly',
       priority: 0.75,
     })),
+    {
+      url: `${base}/book`,
+      lastModified: pagesUpdated,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
   ]
 }
