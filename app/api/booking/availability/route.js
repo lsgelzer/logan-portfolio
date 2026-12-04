@@ -9,7 +9,7 @@ function isCalendarConfigured() {
   return Boolean(
     process.env.GOOGLE_CLIENT_ID &&
     process.env.GOOGLE_CLIENT_SECRET &&
-    process.env.GOOGLE_REFRESH_TOKEN_HELLO
+    (process.env.GOOGLE_REFRESH_TOKEN_PRIMARY || process.env.GOOGLE_REFRESH_TOKEN_HELLO)
   )
 }
 
@@ -32,9 +32,9 @@ export async function GET(request) {
         const { getAccessTokens, getFreeBusy } = await import('@/lib/google-calendar')
         const tokens = await getAccessTokens()
 
-        if (tokens.hello) {
+        if (tokens.primary) {
           const calendarIds = [calendars.primary, calendars.secondary].filter(Boolean)
-          busyPeriods = await getFreeBusy(tokens.hello, calendarIds, now, endDate)
+          busyPeriods = await getFreeBusy(tokens.primary, calendarIds, now, endDate)
           calendarConnected = true
         }
       } catch (calendarError) {

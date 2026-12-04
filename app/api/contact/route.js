@@ -41,7 +41,8 @@ function sanitizeInput(str) {
 async function getAccessToken() {
   const clientId = process.env.GOOGLE_CLIENT_ID
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN_HELLO
+  const refreshToken =
+    process.env.GOOGLE_REFRESH_TOKEN_PRIMARY || process.env.GOOGLE_REFRESH_TOKEN_HELLO
 
   if (!clientId || !clientSecret || !refreshToken) {
     return null
@@ -86,7 +87,7 @@ function createEmailMessage({ name, email, message, storeUrl, budget, projectTyp
   const body = bodyLines.join('\n')
 
   const emailContent = [
-    `From: ${siteConfig.contactEmail}`,
+    'From: "Logan Gelzer" <logan.gelzer@gmail.com>',
     `To: ${siteConfig.contactEmail}`,
     `Reply-To: ${email}`,
     `Subject: ${subject}`,

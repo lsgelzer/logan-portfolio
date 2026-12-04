@@ -9,12 +9,12 @@ import { NextResponse } from 'next/server'
  * Usage:
  * 1. Set up Google Cloud project and OAuth credentials
  * 2. Set ADMIN_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET env vars
- * 3. Visit /api/admin/oauth?secret=YOUR_ADMIN_SECRET&account=hello (or personal)
+ * 3. Visit /api/admin/oauth?secret=YOUR_ADMIN_SECRET&account=primary (or personal)
  * 4. Authorize the Google account
  * 5. Copy the refresh token to your Vercel env vars
  *
- * NOTE: The hello@ account needs gmail.send scope for contact form emails.
- * If you authorized hello@ before this update, re-authorize it to add the scope.
+ * NOTE: The primary account (logan.gelzer@gmail.com) needs gmail.send scope for contact form emails.
+ * If you authorized before this update, re-authorize to add the scope.
  */
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -30,7 +30,7 @@ const GMAIL_SCOPES = [
 ]
 
 function getScopesForAccount(account) {
-  if (account === 'hello') {
+  if (account === 'primary') {
     return [...CALENDAR_SCOPES, ...GMAIL_SCOPES].join(' ')
   }
   return CALENDAR_SCOPES.join(' ')
@@ -105,9 +105,14 @@ export async function GET(request) {
       }
 
       const envVar =
-        parsedState.account === 'hello'
-          ? 'GOOGLE_REFRESH_TOKEN_HELLO'
+        parsedState.account === 'primary'
+          ? 'GOOGLE_REFRESH_TOKEN_PRIMARY'
           : 'GOOGLE_REFRESH_TOKEN_PERSONAL'
+
+      const accountEmail =
+        parsedState.account === 'primary'
+          ? 'logan.gelzer@gmail.com'
+          : 'lsgelzer7@gmail.com'
 
       return new NextResponse(
         `<!DOCTYPE html>
@@ -123,7 +128,7 @@ export async function GET(request) {
 </head>
 <body>
   <h1 class="success">✓ OAuth Authorization Successful</h1>
-  <p>Account: <strong>${parsedState.account}</strong></p>
+  <p>Account: <strong>${accountEmail}</strong> (${parsedState.account})</p>
   <h2>Refresh Token</h2>
   <p>Add this to your Vercel environment variables as:</p>
   <pre><code>${envVar}=${tokens.refresh_token}</code></pre>
@@ -153,7 +158,7 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  if (!account || !['hello', 'personal'].includes(account)) {
+  if (!account || !['primary', 'personal'].includes(account)) {
     return new NextResponse(
       `<!DOCTYPE html>
 <html>
@@ -168,8 +173,8 @@ export async function GET(request) {
 <body>
   <h1>Google Calendar OAuth Setup</h1>
   <p>Select which account to authorize:</p>
-  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=hello">
-    hello@logangelzer.com (Primary)
+  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=primary">
+    logan.gelzer@gmail.com (Primary)
   </a>
   <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=personal">
     lsgelzer7@gmail.com (Secondary)
@@ -195,11 +200,11 @@ export async function GET(request) {
   authUrl.searchParams.set('response_type', 'code')
   authUrl.searchParams.set('scope', getScopesForAccount(account))
   authUrl.searchParams.set('access_type', 'offline')
-  authUrl.searchParams.set('prompt', 'consent')
+  authUrl.searchParams.set('prompt', 'consent select_account')
   authUrl.searchParams.set('state', authState)
 
-  if (account === 'hello') {
-    authUrl.searchParams.set('login_hint', 'hello@logangelzer.com')
+  if (account === 'primary') {
+    authUrl.searchParams.set('login_hint', 'logan.gelzer@gmail.com')
   } else {
     authUrl.searchParams.set('login_hint', 'lsgelzer7@gmail.com')
   }

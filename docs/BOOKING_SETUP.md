@@ -10,12 +10,32 @@ The site uses Google APIs for:
 
 Both features use the same OAuth credentials but require different scopes.
 
+## Account Roles
+
+| Account | Role | Scopes |
+|---------|------|--------|
+| `logan.gelzer@gmail.com` | **Primary** | Calendar (read/write), Gmail (send) |
+| `lsgelzer7@gmail.com` | Secondary | Calendar (read-only) |
+
+The **primary account** (logan.gelzer@gmail.com):
+- Creates calendar events with Google Meet links
+- Checks free/busy across both calendars
+- Sends contact form emails via Gmail API
+
+The **secondary account** (lsgelzer7@gmail.com):
+- Added as attendee to meetings
+- Checked for scheduling conflicts
+
+**Public contact email**: hello@logangelzer.com (used in site copy, event descriptions, and as the "To" address for contact form emails)
+
+---
+
 ## Prerequisites
 
 - Access to the Google Cloud Console
 - Access to both Google accounts:
-  - `hello@logangelzer.com` (primary — creates events, sends emails)
-  - `lsgelzer7@gmail.com` (secondary — checked for conflicts, added as attendee)
+  - `logan.gelzer@gmail.com` (primary — creates events, sends emails)
+  - `lsgelzer7@gmail.com` (secondary — added as attendee)
 - Access to Vercel dashboard for environment variables
 
 ---
@@ -46,12 +66,12 @@ Both features use the same OAuth credentials but require different scopes.
 2. Select **External** user type → **Create**
 3. Fill in the **App information**:
    - **App name**: `Logan Gelzer Booking`
-   - **User support email**: `hello@logangelzer.com`
+   - **User support email**: `logan.gelzer@gmail.com`
    - **App logo**: (optional)
 4. Under **App domain**, add:
    - **Application home page**: `https://logangelzer.com`
 5. **Developer contact information**:
-   - Email: `hello@logangelzer.com`
+   - Email: `logan.gelzer@gmail.com`
 6. Click **Save and Continue**
 
 ### Add Scopes
@@ -71,7 +91,7 @@ Both features use the same OAuth credentials but require different scopes.
 
 10. Click **Add Users**
 11. Add both email addresses:
-    - `hello@logangelzer.com`
+    - `logan.gelzer@gmail.com`
     - `lsgelzer7@gmail.com`
 12. Click **Save and Continue** → **Back to Dashboard**
 
@@ -132,16 +152,16 @@ openssl rand -hex 32
 
 After deploying with the environment variables:
 
-### Authorize the hello@ account (Calendar + Gmail)
+### Authorize the primary account (Calendar + Gmail)
 
 1. Visit this URL (replace `YOUR_ADMIN_SECRET`):
    ```
    https://logangelzer.com/api/admin/oauth?secret=YOUR_ADMIN_SECRET
    ```
 
-2. Click **"hello@logangelzer.com (Primary)"**
+2. Click **"logan.gelzer@gmail.com (Primary)"**
 
-3. Sign in with the `hello@logangelzer.com` Google account
+3. Sign in with the `logan.gelzer@gmail.com` Google account
 
 4. Review the permissions:
    - See and download your calendars
@@ -154,10 +174,10 @@ After deploying with the environment variables:
 
 7. Add it to Vercel as:
    ```
-   GOOGLE_REFRESH_TOKEN_HELLO=<the refresh token>
+   GOOGLE_REFRESH_TOKEN_PRIMARY=<the refresh token>
    ```
 
-### Authorize the personal account (Calendar only)
+### Authorize the secondary account (Calendar only)
 
 8. Go back to the OAuth URL and click **"lsgelzer7@gmail.com (Secondary)"**
 
@@ -180,7 +200,7 @@ After deploying with the environment variables:
 
 3. **Test the contact form**:
    - Submit a test inquiry
-   - Check that hello@logangelzer.com receives the email
+   - Check that hello@logangelzer.com receives the email (via forwarding from logan.gelzer@gmail.com)
 
 ### Publish the OAuth App (Optional)
 
@@ -201,17 +221,19 @@ form to work without any OAuth errors, you may want to publish:
 | `GOOGLE_CLIENT_ID` | Yes | OAuth Client ID |
 | `GOOGLE_CLIENT_SECRET` | Yes | OAuth Client Secret |
 | `ADMIN_SECRET` | Yes | Secret for `/api/admin/oauth` route |
-| `GOOGLE_REFRESH_TOKEN_HELLO` | Yes | Refresh token for hello@logangelzer.com |
+| `GOOGLE_REFRESH_TOKEN_PRIMARY` | Yes | Refresh token for logan.gelzer@gmail.com |
 | `GOOGLE_REFRESH_TOKEN_PERSONAL` | Yes | Refresh token for lsgelzer7@gmail.com |
 | `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | No | Google Analytics 4 (e.g., `G-XXXXXXXXXX`) |
 | `NEXT_PUBLIC_BOOKING_URL` | No | Override booking URL (default: `/book`) |
 | `NEXT_PUBLIC_FORM_ENDPOINT` | No | Override contact form (default: `/api/contact`) |
 
+**Legacy support**: `GOOGLE_REFRESH_TOKEN_HELLO` is still accepted as a fallback for `GOOGLE_REFRESH_TOKEN_PRIMARY`.
+
 ---
 
 ## OAuth Scopes Reference
 
-### hello@logangelzer.com (Primary)
+### logan.gelzer@gmail.com (Primary)
 - `calendar.readonly` — Check availability
 - `calendar.events` — Create events with Google Meet
 - `gmail.send` — Send contact form emails
@@ -267,6 +289,23 @@ Edit `lib/booking-config.js` to customize:
 
 ---
 
+## How It Works
+
+### Booking Flow
+1. Visitor selects a slot on `/book`
+2. `/api/booking/availability` checks free/busy across both calendars
+3. `/api/booking/create` creates the event on logan.gelzer@gmail.com's calendar
+4. Event includes Google Meet link and lsgelzer7@gmail.com as attendee
+5. Event description shows hello@logangelzer.com as contact
+
+### Contact Form Flow
+1. Visitor submits the contact form
+2. `/api/contact` sends email via Gmail API using logan.gelzer@gmail.com
+3. Email is sent TO hello@logangelzer.com (which forwards to logan.gelzer@gmail.com)
+4. Reply-To is set to the visitor's email address
+
+---
+
 ## Troubleshooting
 
 ### "Calendar integration not configured"
@@ -276,8 +315,8 @@ Edit `lib/booking-config.js` to customize:
 
 ### "Email service not configured"
 - Contact form shows mailto fallback
-- Check `GOOGLE_REFRESH_TOKEN_HELLO` is set
-- Re-authorize hello@ if you added Gmail scope later
+- Check `GOOGLE_REFRESH_TOKEN_PRIMARY` is set
+- Re-authorize logan.gelzer@gmail.com if you added Gmail scope later
 
 ### "Access blocked: This app's request is invalid"
 - The redirect URI doesn't match what's in Google Cloud Console
