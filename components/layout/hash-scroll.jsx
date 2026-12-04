@@ -46,20 +46,16 @@ function handleHashLinkClick(e) {
     e.preventDefault()
     e.stopPropagation()
     
-    const style = window.getComputedStyle(el)
-    const scrollMargin = parseInt(style.scrollMarginTop, 10) || 0
-    const rect = el.getBoundingClientRect()
-    const targetY = window.scrollY + rect.top - scrollMargin
-    
-    console.log('[HashScroll] Scrolling to', hash, {
-      scrollY: window.scrollY,
-      rectTop: rect.top,
-      scrollMargin,
-      targetY
-    })
-    
-    window.scrollTo({ top: targetY, behavior: 'smooth' })
     window.history.pushState(null, '', `#${hash}`)
+    
+    requestAnimationFrame(() => {
+      scrollToHash(`#${hash}`, true)
+      
+      const recheckAt = [100, 300, 600, 1000]
+      recheckAt.forEach(delay => {
+        setTimeout(() => scrollToHash(`#${hash}`, false), delay)
+      })
+    })
   }
 }
 
