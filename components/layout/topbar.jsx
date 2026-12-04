@@ -2,16 +2,17 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
+import { useCallback, useEffect, useState } from 'react'
 
 import { getBookingHref } from '@/lib/site-config'
 
 const NAV = [
   { href: '/about', label: 'About', isPage: true },
   { href: '/services', label: 'Services', isPage: true },
-  { href: '/#clients', label: 'Clients' },
+  { href: '/#clients', label: 'Clients', hash: 'clients' },
   { href: '/work', label: 'Work', isPage: true },
-  { href: '/#contact', label: 'Contact' },
+  { href: '/#contact', label: 'Contact', hash: 'contact' },
 ]
 
 const CLOCK_FMT =
@@ -25,8 +26,25 @@ const CLOCK_FMT =
       })
     : null
 
+function scrollToElement(id) {
+  const el = document.getElementById(id)
+  if (!el) return false
+  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: prefersReduced ? 'instant' : 'smooth', block: 'start' })
+  window.history.replaceState(null, '', `#${id}`)
+  return true
+}
+
 export default function TopBar() {
+  const pathname = usePathname()
   const [clock, setClock] = useState('--:--:-- EST')
+  const isHome = pathname === '/'
+
+  const handleHashClick = useCallback((e, hash) => {
+    if (!isHome || !hash) return
+    e.preventDefault()
+    scrollToElement(hash)
+  }, [isHome])
 
   useEffect(() => {
     if (!CLOCK_FMT) return
@@ -87,6 +105,7 @@ export default function TopBar() {
             <a
               key={n.href}
               href={n.href}
+              onClick={(e) => handleHashClick(e, n.hash)}
               className="relative transition-colors before:opacity-40 before:content-['↗_'] hover:text-green"
             >
               {n.label}

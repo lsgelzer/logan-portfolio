@@ -4,6 +4,7 @@ import '@/styles/index.css'
 import { JetBrains_Mono, Open_Sans, Space_Grotesk } from 'next/font/google'
 
 import GoogleAnalytics from '@/components/analytics/GoogleAnalytics'
+import HashScroll from '@/components/layout/hash-scroll'
 
 const display = Space_Grotesk({
   variable: '--font-display',
@@ -51,6 +52,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <GoogleAnalytics />
+        <HashScroll />
         {children}
       </body>
     </html>

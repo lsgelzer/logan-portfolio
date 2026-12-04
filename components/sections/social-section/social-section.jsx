@@ -12,8 +12,8 @@ export default function SocialSection({ profile, socials = [] }) {
   return (
     <>
       <section
-        id="contact"
-        className="relative overflow-hidden border-t border-line bg-paper px-10 pb-10 pt-[140px] max-md:px-5 scroll-mt-[80px]"
+        id="connect"
+        className="relative overflow-hidden border-t border-line bg-paper px-10 pb-10 pt-[140px] max-md:px-5"
         aria-label="Contact"
       >
         <span
@@ -50,7 +50,7 @@ export default function SocialSection({ profile, socials = [] }) {
             Remote-friendly from Homestead, FL. Currently booking new projects.
           </p>
           <div className="mb-12 grid items-start gap-12 md:grid-cols-2">
-            <div>
+            <div id="contact" className="scroll-mt-[100px]">
               <h3 className="mb-4 font-display text-[24px] font-medium -tracking-[0.02em] text-green-ink">
                 Start a project
               </h3>
