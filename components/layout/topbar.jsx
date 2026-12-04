@@ -30,8 +30,14 @@ function scrollToElement(id) {
   const el = document.getElementById(id)
   if (!el) return false
   const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  el.scrollIntoView({ behavior: prefersReduced ? 'instant' : 'smooth', block: 'start' })
-  window.history.replaceState(null, '', `#${id}`)
+  const style = window.getComputedStyle(el)
+  const scrollMargin = parseInt(style.scrollMarginTop, 10) || 0
+  const rect = el.getBoundingClientRect()
+  const targetY = window.scrollY + rect.top - scrollMargin
+  window.scrollTo({
+    top: targetY,
+    behavior: prefersReduced ? 'instant' : 'smooth'
+  })
   return true
 }
 
@@ -41,9 +47,13 @@ export default function TopBar() {
   const isHome = pathname === '/'
 
   const handleHashClick = useCallback((e, hash) => {
-    if (!isHome || !hash) return
-    e.preventDefault()
-    scrollToElement(hash)
+    if (!hash) return
+    if (isHome) {
+      e.preventDefault()
+      e.stopPropagation()
+      scrollToElement(hash)
+      window.history.pushState(null, '', `#${hash}`)
+    }
   }, [isHome])
 
   useEffect(() => {

@@ -13,9 +13,14 @@ function scrollToHash(hash, smooth = true) {
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-  el.scrollIntoView({
+  const style = window.getComputedStyle(el)
+  const scrollMargin = parseInt(style.scrollMarginTop, 10) || 0
+  const rect = el.getBoundingClientRect()
+  const targetY = window.scrollY + rect.top - scrollMargin
+
+  window.scrollTo({
+    top: targetY,
     behavior: prefersReduced || !smooth ? 'instant' : 'smooth',
-    block: 'start',
   })
   return true
 }
