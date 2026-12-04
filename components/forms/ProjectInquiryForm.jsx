@@ -29,8 +29,11 @@ export default function ProjectInquiryForm() {
     storeUrl: '',
     budget: '',
     description: '',
+    website: '', // honeypot
   })
   const [status, setStatus] = useState('idle')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [fallbackUrl, setFallbackUrl] = useState('')
 
   const handleChange = useCallback((e) => {
     const { name, value } = e.target
@@ -40,19 +43,31 @@ export default function ProjectInquiryForm() {
   const handleSubmit = useCallback(
     async (e) => {
       e.preventDefault()
+      setErrorMessage('')
+      setFallbackUrl('')
 
-      if (siteConfig.formEndpoint) {
+      const endpoint = siteConfig.formEndpoint
+
+      if (endpoint) {
         setStatus('submitting')
         try {
-          const res = await fetch(siteConfig.formEndpoint, {
+          const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              ...formData,
+              name: formData.name,
+              email: formData.email,
+              storeUrl: formData.storeUrl,
+              budget: formData.budget,
+              message: formData.description,
+              website: formData.website, // honeypot
               _subject: `New project inquiry from ${formData.name}`,
             }),
           })
-          if (res.ok) {
+
+          const data = await res.json().catch(() => ({}))
+
+          if (res.ok && data.success !== false) {
             setStatus('success')
             setFormData({
               name: '',
@@ -60,12 +75,19 @@ export default function ProjectInquiryForm() {
               storeUrl: '',
               budget: '',
               description: '',
+              website: '',
             })
           } else {
             setStatus('error')
+            setErrorMessage(data.error || 'Something went wrong. Please try again.')
+            if (data.fallback) {
+              setFallbackUrl(data.fallback)
+            }
           }
         } catch {
           setStatus('error')
+          setErrorMessage('Unable to send. Please try again or email directly.')
+          setFallbackUrl(`mailto:${siteConfig.contactEmail}?subject=${encodeURIComponent(`Project Inquiry from ${formData.name}`)}&body=${encodeURIComponent(buildMailtoBody(formData))}`)
         }
       } else {
         const subject = encodeURIComponent(
@@ -93,6 +115,18 @@ export default function ProjectInquiryForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Honeypot field - hidden from users */}
+      <input
+        type="text"
+        name="website"
+        value={formData.website}
+        onChange={handleChange}
+        tabIndex={-1}
+        autoComplete="off"
+        className="absolute -left-[9999px] opacity-0"
+        aria-hidden="true"
+      />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label
@@ -193,7 +227,7 @@ export default function ProjectInquiryForm() {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           type="submit"
           disabled={status === 'submitting'}
@@ -202,14 +236,19 @@ export default function ProjectInquiryForm() {
           {status === 'submitting' ? 'Sending...' : 'Send inquiry →'}
         </button>
         {status === 'error' && (
-          <span className="font-mono text-[12px] text-red-600">
-            Something went wrong. Please try again.
-          </span>
-        )}
-        {!siteConfig.formEndpoint && (
-          <span className="font-mono text-[11px] text-ink-mute">
-            Opens your email client
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[12px] text-red-600">
+              {errorMessage}
+            </span>
+            {fallbackUrl && (
+              <a
+                href={fallbackUrl}
+                className="font-mono text-[12px] text-green underline hover:text-green-ink"
+              >
+                Email directly →
+              </a>
+            )}
+          </div>
         )}
       </div>
     </form>

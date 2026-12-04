@@ -398,9 +398,11 @@ export default function BookPage() {
 
       if (data.success) {
         setAvailability(data)
-        trackGA4Event('booking_page_view', {
-          available_dates: data.dates.length,
-        })
+        if (data.configured) {
+          trackGA4Event('booking_page_view', {
+            available_dates: data.dates?.length || 0,
+          })
+        }
       } else {
         setError('Failed to load availability')
       }
@@ -472,6 +474,41 @@ export default function BookPage() {
                 >
                   Try again
                 </button>
+              </div>
+            ) : availability?.configured === false ? (
+              <div className="mx-auto max-w-[520px] text-center">
+                <div className="mb-6 rounded-[18px] border border-line bg-paper p-8">
+                  <div className="mx-auto mb-4 grid size-16 place-items-center rounded-full bg-blue">
+                    <svg
+                      className="size-8 text-green-ink"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
+                      />
+                    </svg>
+                  </div>
+                  <h2 className="mb-3 font-display text-[24px] font-medium text-green-ink">
+                    Let's schedule your call
+                  </h2>
+                  <p className="mb-6 font-openSans text-[15px] leading-[1.7] text-ink-dim">
+                    I'd love to discuss your Shopify project. Send me an email with a few times that work for you, and I'll send over a calendar invite.
+                  </p>
+                  <a
+                    href="mailto:hello@logangelzer.com?subject=Discovery%20Call%20Request&body=Hi%20Logan%2C%0A%0AI'd%20like%20to%20schedule%20a%20discovery%20call%20to%20discuss%20my%20Shopify%20project.%0A%0AA%20few%20times%20that%20work%20for%20me%3A%0A-%20%0A-%20%0A-%20%0A%0AThanks!"
+                    className="inline-flex items-center gap-2 rounded-full bg-green px-6 py-3 font-mono text-[13px] text-cream transition-colors hover:bg-blue hover:text-green-ink"
+                  >
+                    Email hello@logangelzer.com →
+                  </a>
+                </div>
+                <p className="font-mono text-[12px] text-ink-mute">
+                  I typically respond within 1 business day
+                </p>
               </div>
             ) : bookingResult?.success ? (
               <SuccessState booking={bookingResult.booking} timezone={visitorTimezone} />

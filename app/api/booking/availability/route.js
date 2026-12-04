@@ -2,9 +2,16 @@ import { NextResponse } from 'next/server'
 
 import { bookingConfig } from '@/lib/booking-config'
 import { generateAvailableSlots, groupSlotsByDate } from '@/lib/booking-slots'
-import { getAccessTokens, getFreeBusy } from '@/lib/google-calendar'
 
 export const dynamic = 'force-dynamic'
+
+function isCalendarConfigured() {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+    process.env.GOOGLE_CLIENT_SECRET &&
+    process.env.GOOGLE_REFRESH_TOKEN_HELLO
+  )
+}
 
 /**
  * GET /api/booking/availability
@@ -18,16 +25,29 @@ export async function GET(request) {
     const endDate = new Date(now.getTime() + bookingWindowDays * 24 * 60 * 60 * 1000)
 
     let busyPeriods = []
+    let calendarConnected = false
 
-    try {
-      const tokens = await getAccessTokens()
+    if (isCalendarConfigured()) {
+      try {
+        const { getAccessTokens, getFreeBusy } = await import('@/lib/google-calendar')
+        const tokens = await getAccessTokens()
 
-      if (tokens.hello) {
-        const calendarIds = [calendars.primary, calendars.secondary].filter(Boolean)
-        busyPeriods = await getFreeBusy(tokens.hello, calendarIds, now, endDate)
+        if (tokens.hello) {
+          const calendarIds = [calendars.primary, calendars.secondary].filter(Boolean)
+          busyPeriods = await getFreeBusy(tokens.hello, calendarIds, now, endDate)
+          calendarConnected = true
+        }
+      } catch (calendarError) {
+        console.error('Calendar API error:', calendarError.message)
       }
-    } catch (calendarError) {
-      console.error('Calendar API error:', calendarError.message)
+    }
+
+    if (!calendarConnected) {
+      return NextResponse.json({
+        success: true,
+        configured: false,
+        message: 'Calendar integration not configured. Please email to schedule.',
+      })
     }
 
     const slots = generateAvailableSlots(now, endDate, busyPeriods)
@@ -35,6 +55,7 @@ export async function GET(request) {
 
     return NextResponse.json({
       success: true,
+      configured: true,
       timezone: bookingConfig.timezone,
       slotDuration: bookingConfig.slotDurationMinutes,
       dates: groupedSlots,

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 /**
  * OAuth Setup Helper
  *
- * This route helps obtain Google OAuth refresh tokens for calendar access.
+ * This route helps obtain Google OAuth refresh tokens for calendar and email access.
  * Protected by ADMIN_SECRET environment variable.
  *
  * Usage:
@@ -12,15 +12,29 @@ import { NextResponse } from 'next/server'
  * 3. Visit /api/admin/oauth?secret=YOUR_ADMIN_SECRET&account=hello (or personal)
  * 4. Authorize the Google account
  * 5. Copy the refresh token to your Vercel env vars
+ *
+ * NOTE: The hello@ account needs gmail.send scope for contact form emails.
+ * If you authorized hello@ before this update, re-authorize it to add the scope.
  */
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
-const SCOPES = [
+const CALENDAR_SCOPES = [
   'https://www.googleapis.com/auth/calendar.readonly',
   'https://www.googleapis.com/auth/calendar.events',
-].join(' ')
+]
+
+const GMAIL_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.send',
+]
+
+function getScopesForAccount(account) {
+  if (account === 'hello') {
+    return [...CALENDAR_SCOPES, ...GMAIL_SCOPES].join(' ')
+  }
+  return CALENDAR_SCOPES.join(' ')
+}
 
 function getBaseUrl(request) {
   const host = request.headers.get('host')
@@ -179,7 +193,7 @@ export async function GET(request) {
   authUrl.searchParams.set('client_id', clientId)
   authUrl.searchParams.set('redirect_uri', redirectUri)
   authUrl.searchParams.set('response_type', 'code')
-  authUrl.searchParams.set('scope', SCOPES)
+  authUrl.searchParams.set('scope', getScopesForAccount(account))
   authUrl.searchParams.set('access_type', 'offline')
   authUrl.searchParams.set('prompt', 'consent')
   authUrl.searchParams.set('state', authState)

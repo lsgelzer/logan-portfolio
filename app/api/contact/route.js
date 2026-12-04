@@ -1,0 +1,217 @@
+import { NextResponse } from 'next/server'
+
+import { siteConfig } from '@/lib/site-config'
+
+export const dynamic = 'force-dynamic'
+
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+const GMAIL_SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
+
+const rateLimitMap = new Map()
+
+function checkRateLimit(ip) {
+  const now = Date.now()
+  const hourAgo = now - 60 * 60 * 1000
+
+  if (!rateLimitMap.has(ip)) {
+    rateLimitMap.set(ip, [])
+  }
+
+  const requests = rateLimitMap.get(ip).filter((t) => t > hourAgo)
+  rateLimitMap.set(ip, requests)
+
+  if (requests.length >= 5) {
+    return false
+  }
+
+  requests.push(now)
+  return true
+}
+
+function validateEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return emailRegex.test(email)
+}
+
+function sanitizeInput(str) {
+  if (!str) return ''
+  return str.replace(/[<>]/g, '').trim().slice(0, 2000)
+}
+
+async function getAccessToken() {
+  const clientId = process.env.GOOGLE_CLIENT_ID
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN_HELLO
+
+  if (!clientId || !clientSecret || !refreshToken) {
+    return null
+  }
+
+  const response = await fetch(GOOGLE_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    }),
+  })
+
+  if (!response.ok) {
+    console.error('Failed to get access token:', await response.text())
+    return null
+  }
+
+  const data = await response.json()
+  return data.access_token
+}
+
+function createEmailMessage({ name, email, message, storeUrl, budget, projectType }) {
+  const subject = `New inquiry from ${name}`
+  const bodyLines = [
+    `Name: ${name}`,
+    `Email: ${email}`,
+    '',
+  ]
+
+  if (storeUrl) bodyLines.push(`Store URL: ${storeUrl}`)
+  if (budget) bodyLines.push(`Budget: ${budget}`)
+  if (projectType) bodyLines.push(`Project Type: ${projectType}`)
+  if (storeUrl || budget || projectType) bodyLines.push('')
+
+  bodyLines.push('Message:')
+  bodyLines.push(message)
+
+  const body = bodyLines.join('\n')
+
+  const emailContent = [
+    `From: ${siteConfig.contactEmail}`,
+    `To: ${siteConfig.contactEmail}`,
+    `Reply-To: ${email}`,
+    `Subject: ${subject}`,
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    body,
+  ].join('\r\n')
+
+  return Buffer.from(emailContent).toString('base64url')
+}
+
+async function sendViaGmail(formData) {
+  const accessToken = await getAccessToken()
+
+  if (!accessToken) {
+    return { success: false, error: 'Email service not configured' }
+  }
+
+  const rawMessage = createEmailMessage(formData)
+
+  const response = await fetch(GMAIL_SEND_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw: rawMessage }),
+  })
+
+  if (!response.ok) {
+    const error = await response.text()
+    console.error('Gmail API error:', error)
+    return { success: false, error: 'Failed to send message' }
+  }
+
+  return { success: true }
+}
+
+/**
+ * POST /api/contact
+ * Handles contact form submissions
+ */
+export async function POST(request) {
+  try {
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0] ||
+      request.headers.get('x-real-ip') ||
+      'unknown'
+
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many requests. Please try again later.' },
+        { status: 429 }
+      )
+    }
+
+    const body = await request.json()
+    const { name, email, message, storeUrl, budget, projectType, website } = body
+
+    // Honeypot check
+    if (website) {
+      console.log('Honeypot triggered')
+      return NextResponse.json(
+        { success: false, error: 'Invalid submission' },
+        { status: 400 }
+      )
+    }
+
+    // Validation
+    if (!name || name.trim().length < 2) {
+      return NextResponse.json(
+        { success: false, error: 'Please enter your name' },
+        { status: 400 }
+      )
+    }
+
+    if (!email || !validateEmail(email)) {
+      return NextResponse.json(
+        { success: false, error: 'Please enter a valid email address' },
+        { status: 400 }
+      )
+    }
+
+    if (!message || message.trim().length < 10) {
+      return NextResponse.json(
+        { success: false, error: 'Please enter a message (at least 10 characters)' },
+        { status: 400 }
+      )
+    }
+
+    const sanitizedData = {
+      name: sanitizeInput(name),
+      email: email.trim(),
+      message: sanitizeInput(message),
+      storeUrl: sanitizeInput(storeUrl),
+      budget: sanitizeInput(budget),
+      projectType: sanitizeInput(projectType),
+    }
+
+    const result = await sendViaGmail(sanitizedData)
+
+    if (!result.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: result.error,
+          fallback: `mailto:${siteConfig.contactEmail}?subject=${encodeURIComponent(`Inquiry from ${sanitizedData.name}`)}&body=${encodeURIComponent(sanitizedData.message)}`,
+        },
+        { status: 503 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Thanks for reaching out! I'll get back to you soon.",
+    })
+  } catch (error) {
+    console.error('Contact form error:', error)
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Something went wrong. Please try again or email directly.',
+        fallback: `mailto:${siteConfig.contactEmail}`,
+      },
+      { status: 500 }
+    )
+  }
+}
