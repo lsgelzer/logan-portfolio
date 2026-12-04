@@ -106,7 +106,7 @@ export default function TopBar() {
             className="size-2 rounded-full bg-green shadow-[0_0_10px_var(--green)] motion-safe:animate-pulse"
             aria-hidden
           />
-          <span aria-label="Current time in Miami">{clock}</span>
+          <span aria-label="Current time in Homestead, FL">{clock}</span>
         </div>
       </div>
     </header>

@@ -6,49 +6,89 @@ This guide walks you through setting up the custom booking system and contact fo
 
 The site uses Google APIs for:
 - **Calendar** — Check availability, create events with Google Meet
-- **Gmail** — Send contact form inquiries via email
+- **Gmail** — Send contact form inquiries and booking request emails
 
-## Three-Account Setup
+## Account Setup
 
 | Account | Role | Scopes | Env Var |
 |---------|------|--------|---------|
 | `hello@logangelzer.com` | **Calendar** | calendar.readonly, calendar.events | `GOOGLE_REFRESH_TOKEN_HELLO` |
 | `logan.gelzer@gmail.com` | **Email** | gmail.send | `GOOGLE_REFRESH_TOKEN_EMAIL` |
 | `lsgelzer7@gmail.com` | **Busy times** | calendar.readonly | `GOOGLE_REFRESH_TOKEN_PERSONAL` |
+| `logan@logo.media` | **Busy times** | calendar.readonly | `GOOGLE_REFRESH_TOKEN_LOGOMEDIA` |
+| `logan@shoptechs.com` | **Busy times** | calendar.readonly | `GOOGLE_REFRESH_TOKEN_SHOPTECHS` |
+| `info@shoptechs.com` | **Busy times** | calendar.readonly | `GOOGLE_REFRESH_TOKEN_SHOPTECHS_INFO` |
 
 ### hello@logangelzer.com (Calendar)
 - Has Google account and Google Calendar (but no Gmail)
 - Creates booking events with Google Meet as organizer
-- Checks free/busy across both calendars
+- Checks free/busy across all configured calendars
 - Uses `'primary'` calendar ID
 
 ### logan.gelzer@gmail.com (Email)
-- Sends contact form emails via Gmail API
+- Sends contact form emails and booking request emails via Gmail API
 - Emails sent TO hello@logangelzer.com
 - Reply-To set to visitor's email
 - Display name: "Logan Gelzer"
 
-### lsgelzer7@gmail.com (Busy times)
-- Checked for scheduling conflicts
-- Added as attendee to booking events
-- Calendar read-only access
+### Busy-Time Accounts
+These accounts are checked for scheduling conflicts to prevent double-booking:
+- `lsgelzer7@gmail.com` — Added as attendee to booking events
+- `logan@logo.media` — Logo Media calendar
+- `logan@shoptechs.com` — ShopTechs calendar
+- `info@shoptechs.com` — ShopTechs info calendar
 
 **Public contact email**: hello@logangelzer.com (shown on site, event descriptions)
 
 ---
 
+## Shared Calendars (BUSY_CALENDAR_IDS)
+
+If you have calendars shared with hello@logangelzer.com (free/busy access), you can check them all in a single API call without needing separate OAuth tokens.
+
+Set `BUSY_CALENDAR_IDS` as a comma-separated list of calendar IDs:
+
+```
+BUSY_CALENDAR_IDS=team@company.com,projects@company.com
+```
+
+These will be queried using hello@'s token in the same freeBusy request.
+
+---
+
+## Booking Behavior
+
+### No Same-Day Bookings
+The earliest available slot is **tomorrow** in America/New_York timezone. This is enforced both in the UI (slot picker and request form date inputs) and on the server.
+
+### Fallback Request Form
+When the calendar token (`GOOGLE_REFRESH_TOKEN_HELLO`) is not configured, the `/book` page shows a **call request form** instead of the slot picker. Visitors can:
+- Enter their name and email
+- Provide their company/store URL
+- Select 2-3 preferred dates and times (starting tomorrow)
+- Add topic/notes
+
+The form sends via the Gmail API (using `GOOGLE_REFRESH_TOKEN_EMAIL`) to hello@logangelzer.com.
+
+### Error Handling
+- If a busy-time source (OAuth token or shared calendar) errors, the system logs it but continues with other sources
+- Missing tokens are skipped gracefully
+- The slot picker still works with partial data, though some conflicts may not be detected
+
+---
+
 ## Independent Features
 
-- **Booking** works with only the calendar tokens set (`GOOGLE_REFRESH_TOKEN_HELLO` required, `GOOGLE_REFRESH_TOKEN_PERSONAL` optional)
-- **Contact form** works with only the email token set (`GOOGLE_REFRESH_TOKEN_EMAIL`)
-- Each feature fails gracefully when its token is missing, showing a fallback
+- **Slot picker booking** requires `GOOGLE_REFRESH_TOKEN_HELLO`
+- **Request form** and **contact form** require `GOOGLE_REFRESH_TOKEN_EMAIL`
+- Busy-time tokens are optional — missing ones are skipped
 
 ---
 
 ## Prerequisites
 
 - Access to the Google Cloud Console
-- Access to all three Google accounts
+- Access to all Google accounts you want to authorize
 - Access to Vercel dashboard for environment variables
 
 ---
@@ -103,10 +143,7 @@ The site uses Google APIs for:
 ### Add Test Users
 
 10. Click **Add Users**
-11. Add all three email addresses:
-    - `hello@logangelzer.com`
-    - `logan.gelzer@gmail.com`
-    - `lsgelzer7@gmail.com`
+11. Add all email addresses you want to authorize
 12. Click **Save and Continue** → **Back to Dashboard**
 
 > **Note**: While the app is in "Testing" mode, only these test users can authorize.
@@ -170,25 +207,17 @@ After deploying with the environment variables:
    https://logangelzer.com/api/admin/oauth?secret=YOUR_ADMIN_SECRET
    ```
 
-2. You'll see three buttons. Click each one and authorize:
+2. You'll see buttons for each account. Authorize the ones you need:
 
-### hello@logangelzer.com (Calendar)
-- Click **"hello@logangelzer.com (Calendar)"**
-- Sign in with the hello@ Google account
-- Authorize calendar access
-- Copy the token and add to Vercel as `GOOGLE_REFRESH_TOKEN_HELLO`
+### Primary Accounts (Required)
+- **hello@logangelzer.com (Calendar)** — Creates events, checks availability
+- **logan.gelzer@gmail.com (Email)** — Sends contact and booking request emails
 
-### logan.gelzer@gmail.com (Email)
-- Click **"logan.gelzer@gmail.com (Email)"**
-- Sign in with the logan.gelzer@ account
-- Authorize Gmail send access
-- Copy the token and add to Vercel as `GOOGLE_REFRESH_TOKEN_EMAIL`
-
-### lsgelzer7@gmail.com (Busy times)
-- Click **"lsgelzer7@gmail.com (Busy times)"**
-- Sign in with the lsgelzer7@ account
-- Authorize calendar read access
-- Copy the token and add to Vercel as `GOOGLE_REFRESH_TOKEN_PERSONAL`
+### Busy-Time Accounts (Optional)
+- **lsgelzer7@gmail.com** — Personal calendar conflicts
+- **logan@logo.media** — Logo Media calendar
+- **logan@shoptechs.com** — ShopTechs calendar  
+- **info@shoptechs.com** — ShopTechs info calendar
 
 ---
 
@@ -197,10 +226,10 @@ After deploying with the environment variables:
 1. **Redeploy** the Vercel project after adding all tokens
 
 2. **Test the booking flow** at `/book`:
-   - You should see available time slots
-   - Book a test slot to verify it creates an event on hello@'s calendar
+   - With `GOOGLE_REFRESH_TOKEN_HELLO`: You should see the slot picker
+   - Without it: You should see the request form
 
-3. **Test the contact form**:
+3. **Test the contact form** at `/#contact`:
    - Submit a test inquiry
    - Check that hello@logangelzer.com receives the email
 
@@ -213,9 +242,13 @@ After deploying with the environment variables:
 | `GOOGLE_CLIENT_ID` | Yes | OAuth Client ID |
 | `GOOGLE_CLIENT_SECRET` | Yes | OAuth Client Secret |
 | `ADMIN_SECRET` | Yes | Secret for `/api/admin/oauth` route |
-| `GOOGLE_REFRESH_TOKEN_HELLO` | For booking | Refresh token for hello@logangelzer.com |
-| `GOOGLE_REFRESH_TOKEN_EMAIL` | For contact | Refresh token for logan.gelzer@gmail.com |
+| `GOOGLE_REFRESH_TOKEN_HELLO` | For slot picker | Refresh token for hello@logangelzer.com |
+| `GOOGLE_REFRESH_TOKEN_EMAIL` | For contact/request forms | Refresh token for logan.gelzer@gmail.com |
 | `GOOGLE_REFRESH_TOKEN_PERSONAL` | Optional | Refresh token for lsgelzer7@gmail.com |
+| `GOOGLE_REFRESH_TOKEN_LOGOMEDIA` | Optional | Refresh token for logan@logo.media |
+| `GOOGLE_REFRESH_TOKEN_SHOPTECHS` | Optional | Refresh token for logan@shoptechs.com |
+| `GOOGLE_REFRESH_TOKEN_SHOPTECHS_INFO` | Optional | Refresh token for info@shoptechs.com |
+| `BUSY_CALENDAR_IDS` | Optional | Comma-separated calendar IDs shared with hello@ |
 
 **Legacy support**: `GOOGLE_REFRESH_TOKEN_PRIMARY` is accepted as a fallback for `GOOGLE_REFRESH_TOKEN_EMAIL`.
 
@@ -228,9 +261,9 @@ After deploying with the environment variables:
 - `calendar.events` — Create events with Google Meet
 
 ### logan.gelzer@gmail.com (Email)
-- `gmail.send` — Send contact form emails
+- `gmail.send` — Send contact form and request emails
 
-### lsgelzer7@gmail.com (Busy times)
+### All Busy-Time Accounts
 - `calendar.readonly` — Check availability only
 
 ---
@@ -274,7 +307,7 @@ Edit `lib/booking-config.js` to customize:
 |---------|---------|-------------|
 | `slotDurationMinutes` | 30 | Length of each slot |
 | `bufferMinutes` | 15 | Gap between meetings |
-| `minimumNoticeHours` | 24 | Advance booking required |
+| `noSameDayBookings` | true | Earliest slot is tomorrow |
 | `bookingWindowDays` | 30 | How far ahead to show |
 | `timezone` | America/New_York | Working hours timezone |
 | `workingHours` | Mon-Fri 9am-5pm | Availability by day |
@@ -283,16 +316,22 @@ Edit `lib/booking-config.js` to customize:
 
 ## How It Works
 
-### Booking Flow
+### Slot Picker Booking Flow
 1. Visitor selects a slot on `/book`
-2. `/api/booking/availability` checks free/busy via hello@'s token
+2. `/api/booking/availability` checks free/busy across all configured calendars
 3. `/api/booking/create` creates the event on hello@'s calendar
 4. Event includes Google Meet link and lsgelzer7@ as attendee
 5. Event description shows hello@logangelzer.com as contact
 
+### Call Request Form Flow (Fallback)
+1. When calendar token is missing, `/book` shows a request form
+2. Visitor enters name, email, company, preferred times, and notes
+3. `/api/book-request` sends email via Gmail API (logan.gelzer@)
+4. Email sent TO hello@logangelzer.com with Reply-To: visitor
+
 ### Contact Form Flow
-1. Visitor submits the contact form
-2. `/api/contact` sends email via Gmail API using logan.gelzer@'s token
+1. Visitor submits the contact form at `/#contact`
+2. `/api/contact` sends email via Gmail API (logan.gelzer@)
 3. Email sent FROM logan.gelzer@gmail.com TO hello@logangelzer.com
 4. Reply-To set to visitor's email address
 
@@ -300,13 +339,11 @@ Edit `lib/booking-config.js` to customize:
 
 ## Troubleshooting
 
-### "Calendar integration not configured"
-- The `/book` page shows an email fallback
+### "No slot picker, only request form"
 - Check that `GOOGLE_REFRESH_TOKEN_HELLO` is set in Vercel
-- Redeploy after adding variables
+- Redeploy after adding the variable
 
-### "Email service not configured"
-- Contact form shows mailto fallback
+### "Email service not configured" on forms
 - Check that `GOOGLE_REFRESH_TOKEN_EMAIL` is set
 - Re-authorize logan.gelzer@gmail.com if needed
 
@@ -318,9 +355,14 @@ Edit `lib/booking-config.js` to customize:
 - Visit `/api/admin/oauth?secret=...` and click the account to authorize
 - The new token will replace the old one
 
+### Some busy times not detected
+- Check the server logs for `[BUSY-TIME ERROR]` messages
+- Ensure the account tokens are set and valid
+- For shared calendars, ensure they're in `BUSY_CALENDAR_IDS`
+
 ### Rate limiting
 - Booking: 10 requests/hour per IP
-- Contact: 5 requests/hour per IP
+- Contact/Request: 5 requests/hour per IP
 - Configurable in the route files
 
 ---
@@ -330,5 +372,5 @@ Edit `lib/booking-config.js` to customize:
 - **Never commit secrets** to version control
 - The OAuth setup route is protected by `ADMIN_SECRET`
 - Honeypot fields protect against spam bots
-- Server-side availability check prevents double-booking
+- Server-side validation prevents same-day bookings
 - No customer PII is logged

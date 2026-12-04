@@ -13,7 +13,7 @@ export default function SocialSection({ profile, socials = [] }) {
     <>
       <section
         id="contact"
-        className="relative overflow-hidden border-t border-line bg-paper px-10 pb-10 pt-[140px] max-md:px-5"
+        className="relative overflow-hidden border-t border-line bg-paper px-10 pb-10 pt-[140px] max-md:px-5 scroll-mt-[80px]"
         aria-label="Contact"
       >
         <span
@@ -47,7 +47,7 @@ export default function SocialSection({ profile, socials = [] }) {
           </h2>
           <p className="mb-10 -mt-4 max-w-[680px] font-openSans text-[16px] leading-[1.7] text-ink-dim">
             Shopify Plus, Hydrogen, and CRO work for DTC brands.
-            Remote-friendly from Miami. Currently booking new projects.
+            Remote-friendly from Homestead, FL. Currently booking new projects.
           </p>
           <div className="mb-12 grid items-start gap-12 md:grid-cols-2">
             <div>
@@ -91,7 +91,7 @@ export default function SocialSection({ profile, socials = [] }) {
             </dl>
           </div>
           <div className="flex items-center justify-between border-t border-line px-0 pb-2.5 pt-8 font-mono text-[11px] text-ink-mute max-sm:flex-col max-sm:gap-2">
-            <div>© {new Date().getFullYear()} Logan Gelzer — made with coffee in Miami</div>
+            <div>© {new Date().getFullYear()} Logan Gelzer — made with coffee in Homestead</div>
             <div>v12.0 / last deploy: today</div>
           </div>
         </div>

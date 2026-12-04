@@ -6,10 +6,13 @@ import { NextResponse } from 'next/server'
  * This route helps obtain Google OAuth refresh tokens for calendar and email access.
  * Protected by ADMIN_SECRET environment variable.
  *
- * Three accounts:
- * 1. hello@logangelzer.com (Calendar) - creates events, checks free/busy
- * 2. logan.gelzer@gmail.com (Email) - sends contact form emails
- * 3. lsgelzer7@gmail.com (Busy times) - checked for scheduling conflicts
+ * Accounts:
+ * - hello@logangelzer.com (Calendar) - creates events, checks free/busy
+ * - logan.gelzer@gmail.com (Email) - sends contact form emails
+ * - lsgelzer7@gmail.com (Busy times) - checked for conflicts
+ * - logan@logo.media (Busy times) - checked for conflicts
+ * - logan@shoptechs.com (Busy times) - checked for conflicts
+ * - info@shoptechs.com (Busy times) - checked for conflicts
  *
  * Usage:
  * 1. Set up Google Cloud project and OAuth credentials
@@ -32,15 +35,17 @@ const ACCOUNT_CONFIG = {
       'https://www.googleapis.com/auth/calendar.events',
     ],
     envVar: 'GOOGLE_REFRESH_TOKEN_HELLO',
+    category: 'primary',
   },
   email: {
     email: 'logan.gelzer@gmail.com',
     label: 'Email',
-    description: 'Sends contact form emails',
+    description: 'Sends contact form and booking request emails',
     scopes: [
       'https://www.googleapis.com/auth/gmail.send',
     ],
     envVar: 'GOOGLE_REFRESH_TOKEN_EMAIL',
+    category: 'primary',
   },
   personal: {
     email: 'lsgelzer7@gmail.com',
@@ -50,6 +55,37 @@ const ACCOUNT_CONFIG = {
       'https://www.googleapis.com/auth/calendar.readonly',
     ],
     envVar: 'GOOGLE_REFRESH_TOKEN_PERSONAL',
+    category: 'busy',
+  },
+  logomedia: {
+    email: 'logan@logo.media',
+    label: 'Busy times',
+    description: 'Checked for scheduling conflicts',
+    scopes: [
+      'https://www.googleapis.com/auth/calendar.readonly',
+    ],
+    envVar: 'GOOGLE_REFRESH_TOKEN_LOGOMEDIA',
+    category: 'busy',
+  },
+  shoptechs: {
+    email: 'logan@shoptechs.com',
+    label: 'Busy times',
+    description: 'Checked for scheduling conflicts',
+    scopes: [
+      'https://www.googleapis.com/auth/calendar.readonly',
+    ],
+    envVar: 'GOOGLE_REFRESH_TOKEN_SHOPTECHS',
+    category: 'busy',
+  },
+  shoptechs_info: {
+    email: 'info@shoptechs.com',
+    label: 'Busy times',
+    description: 'Checked for scheduling conflicts',
+    scopes: [
+      'https://www.googleapis.com/auth/calendar.readonly',
+    ],
+    envVar: 'GOOGLE_REFRESH_TOKEN_SHOPTECHS_INFO',
+    category: 'busy',
   },
 }
 
@@ -171,6 +207,9 @@ export async function GET(request) {
   }
 
   if (!account || !ACCOUNT_CONFIG[account]) {
+    const primaryAccounts = Object.entries(ACCOUNT_CONFIG).filter(([, c]) => c.category === 'primary')
+    const busyAccounts = Object.entries(ACCOUNT_CONFIG).filter(([, c]) => c.category === 'busy')
+
     return new NextResponse(
       `<!DOCTYPE html>
 <html>
@@ -181,31 +220,38 @@ export async function GET(request) {
     a { color: #059669; }
     .btn { display: block; background: #059669; color: white; padding: 16px 24px; text-decoration: none; border-radius: 8px; margin: 12px 0; }
     .btn:hover { background: #047857; }
+    .btn.secondary { background: #6b7280; }
+    .btn.secondary:hover { background: #4b5563; }
     .btn small { display: block; font-weight: normal; opacity: 0.9; margin-top: 4px; }
+    .section { margin-top: 32px; }
+    .section h2 { font-size: 16px; color: #374151; margin-bottom: 8px; }
     .note { background: #fef3c7; padding: 12px 16px; border-radius: 8px; margin-top: 24px; font-size: 14px; }
   </style>
 </head>
 <body>
   <h1>Google OAuth Setup</h1>
-  <p>Authorize each account to enable booking and contact form features:</p>
   
-  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=hello">
-    hello@logangelzer.com (Calendar)
-    <small>Creates booking events with Google Meet</small>
-  </a>
+  <div class="section">
+    <h2>Primary Accounts (Required)</h2>
+    ${primaryAccounts.map(([key, config]) => `
+    <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=${key}">
+      ${config.email} (${config.label})
+      <small>${config.description}</small>
+    </a>`).join('')}
+  </div>
   
-  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=email">
-    logan.gelzer@gmail.com (Email)
-    <small>Sends contact form emails</small>
-  </a>
-  
-  <a class="btn" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=personal">
-    lsgelzer7@gmail.com (Busy times)
-    <small>Checked for scheduling conflicts</small>
-  </a>
+  <div class="section">
+    <h2>Busy-Time Accounts (Optional)</h2>
+    <p style="font-size: 14px; color: #6b7280; margin-bottom: 12px;">These calendars are checked for scheduling conflicts.</p>
+    ${busyAccounts.map(([key, config]) => `
+    <a class="btn secondary" href="/api/admin/oauth?secret=${encodeURIComponent(secret)}&account=${key}">
+      ${config.email} (${config.label})
+      <small>${config.description}</small>
+    </a>`).join('')}
+  </div>
   
   <div class="note">
-    <strong>Note:</strong> Booking works with only the calendar tokens. Contact form works with only the email token. Each feature fails gracefully when its token is missing.
+    <strong>Note:</strong> Booking works with the calendar token (hello@). Contact form works with the email token (logan.gelzer@). Busy-time tokens are optional — missing ones are skipped gracefully.
   </div>
 </body>
 </html>`,

@@ -33,6 +33,12 @@ function formatDateInTimezone(isoString, timezone) {
   }).format(date)
 }
 
+function getTomorrowDateString() {
+  const now = new Date()
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
+  return tomorrow.toISOString().split('T')[0]
+}
+
 function SlotButton({ slot, selected, onClick, timezone }) {
   const isSelected = selected?.startISO === slot.startISO
 
@@ -79,7 +85,7 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
     storeUrl: '',
     projectNotes: '',
     budget: '',
-    website: '', // honeypot
+    website: '',
   })
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState({})
@@ -158,7 +164,6 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
         </p>
       </div>
 
-      {/* Honeypot - hidden from users */}
       <input
         type="text"
         name="website"
@@ -171,10 +176,7 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
       />
 
       <div>
-        <label
-          htmlFor="name"
-          className="mb-1.5 block font-mono text-[12px] text-ink-mute"
-        >
+        <label htmlFor="name" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
           Your name *
         </label>
         <input
@@ -188,16 +190,11 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
           }`}
           placeholder="Jane Smith"
         />
-        {errors.name && (
-          <p className="mt-1 font-mono text-[11px] text-red-500">{errors.name}</p>
-        )}
+        {errors.name && <p className="mt-1 font-mono text-[11px] text-red-500">{errors.name}</p>}
       </div>
 
       <div>
-        <label
-          htmlFor="email"
-          className="mb-1.5 block font-mono text-[12px] text-ink-mute"
-        >
+        <label htmlFor="email" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
           Email address *
         </label>
         <input
@@ -211,16 +208,11 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
           }`}
           placeholder="jane@company.com"
         />
-        {errors.email && (
-          <p className="mt-1 font-mono text-[11px] text-red-500">{errors.email}</p>
-        )}
+        {errors.email && <p className="mt-1 font-mono text-[11px] text-red-500">{errors.email}</p>}
       </div>
 
       <div>
-        <label
-          htmlFor="storeUrl"
-          className="mb-1.5 block font-mono text-[12px] text-ink-mute"
-        >
+        <label htmlFor="storeUrl" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
           Store URL (optional)
         </label>
         <input
@@ -235,10 +227,7 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
       </div>
 
       <div>
-        <label
-          htmlFor="budget"
-          className="mb-1.5 block font-mono text-[12px] text-ink-mute"
-        >
+        <label htmlFor="budget" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
           Project budget *
         </label>
         <select
@@ -256,16 +245,11 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
             </option>
           ))}
         </select>
-        {errors.budget && (
-          <p className="mt-1 font-mono text-[11px] text-red-500">{errors.budget}</p>
-        )}
+        {errors.budget && <p className="mt-1 font-mono text-[11px] text-red-500">{errors.budget}</p>}
       </div>
 
       <div>
-        <label
-          htmlFor="projectNotes"
-          className="mb-1.5 block font-mono text-[12px] text-ink-mute"
-        >
+        <label htmlFor="projectNotes" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
           Project notes (optional)
         </label>
         <textarea
@@ -290,17 +274,229 @@ function BookingForm({ selectedSlot, timezone, onSuccess, onError }) {
   )
 }
 
+function CallRequestForm({ minDate, onSuccess, onError }) {
+  const detectedTimezone = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone
+    }
+    return 'America/New_York'
+  }, [])
+
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    company: '',
+    notes: '',
+    timezone: detectedTimezone,
+    preferredTimes: [
+      { date: '', time: '' },
+      { date: '', time: '' },
+      { date: '', time: '' },
+    ],
+    website: '',
+  })
+  const [submitting, setSubmitting] = useState(false)
+  const [errors, setErrors] = useState({})
+
+  const handleChange = (e) => {
+    const { name, value } = e.target
+    setFormData((prev) => ({ ...prev, [name]: value }))
+    setErrors((prev) => ({ ...prev, [name]: '' }))
+  }
+
+  const handleTimeChange = (index, field, value) => {
+    setFormData((prev) => {
+      const newTimes = [...prev.preferredTimes]
+      newTimes[index] = { ...newTimes[index], [field]: value }
+      return { ...prev, preferredTimes: newTimes }
+    })
+    setErrors((prev) => ({ ...prev, preferredTimes: '' }))
+  }
+
+  const validate = () => {
+    const newErrors = {}
+    if (!formData.name.trim()) newErrors.name = 'Name is required'
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = 'Please enter a valid email'
+    }
+
+    const validTimes = formData.preferredTimes.filter((t) => t.date && t.time)
+    if (validTimes.length === 0) {
+      newErrors.preferredTimes = 'Please select at least one preferred date and time'
+    }
+
+    return newErrors
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    const validationErrors = validate()
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors)
+      return
+    }
+
+    setSubmitting(true)
+    trackGA4Event('call_request_submit')
+
+    try {
+      const response = await fetch('/api/book-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        trackGA4Event('call_request_success')
+        onSuccess()
+      } else {
+        trackGA4Event('call_request_error', { error: data.error })
+        onError(data.error)
+      }
+    } catch (err) {
+      trackGA4Event('call_request_error', { error: 'Network error' })
+      onError('Something went wrong. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const tomorrowStr = minDate || getTomorrowDateString()
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <input
+        type="text"
+        name="website"
+        value={formData.website}
+        onChange={handleChange}
+        tabIndex={-1}
+        autoComplete="off"
+        className="absolute -left-[9999px] opacity-0"
+        aria-hidden="true"
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="req-name" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
+            Your name *
+          </label>
+          <input
+            type="text"
+            id="req-name"
+            name="name"
+            value={formData.name}
+            onChange={handleChange}
+            className={`w-full rounded-lg border bg-bg px-4 py-2.5 font-openSans text-[15px] text-ink outline-none transition-colors focus:border-green ${
+              errors.name ? 'border-red-500' : 'border-line'
+            }`}
+            placeholder="Jane Smith"
+          />
+          {errors.name && <p className="mt-1 font-mono text-[11px] text-red-500">{errors.name}</p>}
+        </div>
+
+        <div>
+          <label htmlFor="req-email" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
+            Email address *
+          </label>
+          <input
+            type="email"
+            id="req-email"
+            name="email"
+            value={formData.email}
+            onChange={handleChange}
+            className={`w-full rounded-lg border bg-bg px-4 py-2.5 font-openSans text-[15px] text-ink outline-none transition-colors focus:border-green ${
+              errors.email ? 'border-red-500' : 'border-line'
+            }`}
+            placeholder="jane@company.com"
+          />
+          {errors.email && <p className="mt-1 font-mono text-[11px] text-red-500">{errors.email}</p>}
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="req-company" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
+          Company / Store URL (optional)
+        </label>
+        <input
+          type="text"
+          id="req-company"
+          name="company"
+          value={formData.company}
+          onChange={handleChange}
+          className="w-full rounded-lg border border-line bg-bg px-4 py-2.5 font-openSans text-[15px] text-ink outline-none transition-colors focus:border-green"
+          placeholder="yourstore.myshopify.com"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1.5 block font-mono text-[12px] text-ink-mute">
+          Preferred dates &amp; times * <span className="text-ink-mute/60">(at least one)</span>
+        </label>
+        <div className="space-y-3">
+          {formData.preferredTimes.map((pt, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <span className="font-mono text-[11px] text-ink-mute w-4">{i + 1}.</span>
+              <input
+                type="date"
+                min={tomorrowStr}
+                value={pt.date}
+                onChange={(e) => handleTimeChange(i, 'date', e.target.value)}
+                className="flex-1 rounded-lg border border-line bg-bg px-3 py-2 font-mono text-[14px] text-ink outline-none transition-colors focus:border-green"
+              />
+              <input
+                type="time"
+                value={pt.time}
+                onChange={(e) => handleTimeChange(i, 'time', e.target.value)}
+                className="w-[120px] rounded-lg border border-line bg-bg px-3 py-2 font-mono text-[14px] text-ink outline-none transition-colors focus:border-green"
+              />
+            </div>
+          ))}
+        </div>
+        {errors.preferredTimes && (
+          <p className="mt-2 font-mono text-[11px] text-red-500">{errors.preferredTimes}</p>
+        )}
+        <p className="mt-2 font-mono text-[11px] text-ink-mute">
+          Timezone: {formData.timezone}
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="req-notes" className="mb-1.5 block font-mono text-[12px] text-ink-mute">
+          Topic / Notes (optional)
+        </label>
+        <textarea
+          id="req-notes"
+          name="notes"
+          value={formData.notes}
+          onChange={handleChange}
+          rows={3}
+          className="w-full resize-none rounded-lg border border-line bg-bg px-4 py-2.5 font-openSans text-[15px] text-ink outline-none transition-colors focus:border-green"
+          placeholder="What would you like to discuss?"
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded-full bg-green px-6 py-3 font-mono text-[14px] text-cream transition-colors hover:bg-blue hover:text-green-ink disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {submitting ? 'Sending request...' : 'Request a call'}
+      </button>
+    </form>
+  )
+}
+
 function SuccessState({ booking, timezone }) {
   return (
     <div className="text-center">
       <div className="mx-auto mb-6 grid size-20 place-items-center rounded-full bg-green">
-        <svg
-          className="size-10 text-cream"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
+        <svg className="size-10 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
         </svg>
       </div>
@@ -332,10 +528,28 @@ function SuccessState({ booking, timezone }) {
           </a>
         )}
       </div>
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 font-mono text-[13px] text-green-ink hover:text-green"
-      >
+      <Link href="/" className="inline-flex items-center gap-2 font-mono text-[13px] text-green-ink hover:text-green">
+        ← Back to home
+      </Link>
+    </div>
+  )
+}
+
+function RequestSuccessState() {
+  return (
+    <div className="text-center">
+      <div className="mx-auto mb-6 grid size-20 place-items-center rounded-full bg-green">
+        <svg className="size-10 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h2 className="mb-3 font-display text-[28px] font-medium text-green-ink">
+        Request received!
+      </h2>
+      <p className="mb-6 font-openSans text-[16px] text-ink-dim">
+        I'll review your preferred times and send a calendar invite within 1 business day.
+      </p>
+      <Link href="/" className="inline-flex items-center gap-2 font-mono text-[13px] text-green-ink hover:text-green">
         ← Back to home
       </Link>
     </div>
@@ -346,22 +560,12 @@ function ErrorState({ error, onRetry }) {
   return (
     <div className="text-center">
       <div className="mx-auto mb-6 grid size-20 place-items-center rounded-full bg-red-100">
-        <svg
-          className="size-10 text-red-500"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M6 18L18 6M6 6l12 12"
-          />
+        <svg className="size-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </div>
       <h2 className="mb-3 font-display text-[28px] font-medium text-green-ink">
-        Booking failed
+        Something went wrong
       </h2>
       <p className="mb-6 font-openSans text-[16px] text-ink-dim">{error}</p>
       <button
@@ -379,6 +583,7 @@ export default function BookPage() {
   const [availability, setAvailability] = useState(null)
   const [selectedSlot, setSelectedSlot] = useState(null)
   const [bookingResult, setBookingResult] = useState(null)
+  const [requestResult, setRequestResult] = useState(null)
   const [error, setError] = useState(null)
 
   const visitorTimezone = useMemo(() => {
@@ -402,6 +607,8 @@ export default function BookPage() {
           trackGA4Event('booking_page_view', {
             available_dates: data.dates?.length || 0,
           })
+        } else {
+          trackGA4Event('booking_page_view_request_form')
         }
       } else {
         setError('Failed to load availability')
@@ -430,11 +637,22 @@ export default function BookPage() {
     setBookingResult({ success: false, error: errorMsg })
   }
 
+  const handleRequestSuccess = () => {
+    setRequestResult({ success: true })
+  }
+
+  const handleRequestError = (errorMsg) => {
+    setRequestResult({ success: false, error: errorMsg })
+  }
+
   const handleRetry = () => {
     setBookingResult(null)
+    setRequestResult(null)
     setSelectedSlot(null)
     fetchAvailability()
   }
+
+  const showCallRequestForm = availability?.configured === false || error
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
@@ -445,18 +663,16 @@ export default function BookPage() {
             {/* Header */}
             <div className="mb-10 text-center">
               <div className="mb-4 flex items-center justify-center gap-3 font-mono text-[11px] uppercase tracking-[0.15em] text-ink-mute">
-                <span
-                  className="size-2.5 rotate-45 border-[1.5px] border-green bg-blue"
-                  aria-hidden
-                />
+                <span className="size-2.5 rotate-45 border-[1.5px] border-green bg-blue" aria-hidden />
                 <span>Book a Call</span>
               </div>
               <h1 className="mb-4 font-display text-[clamp(32px,5vw,48px)] font-medium leading-[1.1] -tracking-[0.02em] text-green-ink">
                 30-Minute Discovery Call
               </h1>
               <p className="mx-auto max-w-[520px] font-openSans text-[16px] leading-[1.7] text-ink-dim">
-                Let's discuss your Shopify project. Pick a time that works for you,
-                and I'll send you a calendar invite with a Google Meet link.
+                {showCallRequestForm && !loading
+                  ? "Let's discuss your Shopify project. Submit your preferred times and I'll send a calendar invite."
+                  : "Let's discuss your Shopify project. Pick a time that works for you, and I'll send you a calendar invite with a Google Meet link."}
               </p>
             </div>
 
@@ -465,55 +681,27 @@ export default function BookPage() {
               <div className="flex items-center justify-center py-20">
                 <div className="size-8 animate-spin rounded-full border-2 border-line border-t-green" />
               </div>
-            ) : error && !bookingResult ? (
-              <div className="text-center">
-                <p className="mb-4 font-openSans text-[16px] text-ink-dim">{error}</p>
-                <button
-                  onClick={fetchAvailability}
-                  className="inline-flex items-center gap-2 rounded-full bg-green px-6 py-2.5 font-mono text-[13px] text-cream transition-colors hover:bg-blue hover:text-green-ink"
-                >
-                  Try again
-                </button>
-              </div>
-            ) : availability?.configured === false ? (
-              <div className="mx-auto max-w-[520px] text-center">
-                <div className="mb-6 rounded-[18px] border border-line bg-paper p-8">
-                  <div className="mx-auto mb-4 grid size-16 place-items-center rounded-full bg-blue">
-                    <svg
-                      className="size-8 text-green-ink"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
-                      />
-                    </svg>
-                  </div>
-                  <h2 className="mb-3 font-display text-[24px] font-medium text-green-ink">
-                    Let's schedule your call
-                  </h2>
-                  <p className="mb-6 font-openSans text-[15px] leading-[1.7] text-ink-dim">
-                    I'd love to discuss your Shopify project. Send me an email with a few times that work for you, and I'll send over a calendar invite.
-                  </p>
-                  <a
-                    href="mailto:hello@logangelzer.com?subject=Discovery%20Call%20Request&body=Hi%20Logan%2C%0A%0AI'd%20like%20to%20schedule%20a%20discovery%20call%20to%20discuss%20my%20Shopify%20project.%0A%0AA%20few%20times%20that%20work%20for%20me%3A%0A-%20%0A-%20%0A-%20%0A%0AThanks!"
-                    className="inline-flex items-center gap-2 rounded-full bg-green px-6 py-3 font-mono text-[13px] text-cream transition-colors hover:bg-blue hover:text-green-ink"
-                  >
-                    Email hello@logangelzer.com →
-                  </a>
-                </div>
-                <p className="font-mono text-[12px] text-ink-mute">
-                  I typically respond within 1 business day
-                </p>
-              </div>
+            ) : requestResult?.success ? (
+              <RequestSuccessState />
+            ) : requestResult?.error ? (
+              <ErrorState error={requestResult.error} onRetry={handleRetry} />
             ) : bookingResult?.success ? (
               <SuccessState booking={bookingResult.booking} timezone={visitorTimezone} />
             ) : bookingResult?.error ? (
               <ErrorState error={bookingResult.error} onRetry={handleRetry} />
+            ) : showCallRequestForm ? (
+              <div className="mx-auto max-w-[600px]">
+                <div className="rounded-[18px] border border-line bg-paper p-6 sm:p-8">
+                  <CallRequestForm
+                    minDate={availability?.minDate}
+                    onSuccess={handleRequestSuccess}
+                    onError={handleRequestError}
+                  />
+                </div>
+                <p className="mt-4 text-center font-mono text-[12px] text-ink-mute">
+                  I typically respond within 1 business day
+                </p>
+              </div>
             ) : (
               <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
                 {/* Slot picker */}
@@ -539,14 +727,11 @@ export default function BookPage() {
                         No available times in the next 30 days.
                       </p>
                       <p className="mt-2 font-mono text-[13px] text-ink-mute">
-                        Email{' '}
-                        <a
-                          href="mailto:hello@logangelzer.com"
-                          className="text-green hover:underline"
-                        >
-                          hello@logangelzer.com
-                        </a>{' '}
-                        to schedule directly.
+                        Please use the{' '}
+                        <Link href="/#contact" className="text-green hover:underline">
+                          contact form
+                        </Link>{' '}
+                        to get in touch.
                       </p>
                     </div>
                   )}
@@ -604,13 +789,8 @@ export default function BookPage() {
 
       <footer className="border-t border-line bg-paper px-10 py-8 max-md:px-5">
         <div className="flex items-center justify-between font-mono text-[11px] text-ink-mute max-sm:flex-col max-sm:gap-2">
-          <div>
-            © {new Date().getFullYear()} Logan Gelzer — made with coffee in
-            Miami
-          </div>
-          <Link href="/" className="hover:text-green">
-            ← Back to home
-          </Link>
+          <div>© {new Date().getFullYear()} Logan Gelzer — made with coffee in Homestead</div>
+          <Link href="/" className="hover:text-green">← Back to home</Link>
         </div>
       </footer>
     </div>
