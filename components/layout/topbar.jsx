@@ -2,17 +2,16 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { getBookingHref } from '@/lib/site-config'
 
 const NAV = [
   { href: '/about', label: 'About', isPage: true },
   { href: '/services', label: 'Services', isPage: true },
-  { href: '/#clients', label: 'Clients', hash: 'clients' },
+  { href: '/#clients', label: 'Clients' },
   { href: '/work', label: 'Work', isPage: true },
-  { href: '/#contact', label: 'Contact', hash: 'contact' },
+  { href: '/#contact', label: 'Contact' },
 ]
 
 const CLOCK_FMT =
@@ -26,35 +25,8 @@ const CLOCK_FMT =
       })
     : null
 
-function scrollToElement(id) {
-  const el = document.getElementById(id)
-  if (!el) return false
-  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const style = window.getComputedStyle(el)
-  const scrollMargin = parseInt(style.scrollMarginTop, 10) || 0
-  const rect = el.getBoundingClientRect()
-  const targetY = window.scrollY + rect.top - scrollMargin
-  window.scrollTo({
-    top: targetY,
-    behavior: prefersReduced ? 'instant' : 'smooth'
-  })
-  return true
-}
-
 export default function TopBar() {
-  const pathname = usePathname()
   const [clock, setClock] = useState('--:--:-- EST')
-  const isHome = pathname === '/'
-
-  const handleHashClick = useCallback((e, hash) => {
-    if (!hash) return
-    if (isHome) {
-      e.preventDefault()
-      e.stopPropagation()
-      scrollToElement(hash)
-      window.history.pushState(null, '', `#${hash}`)
-    }
-  }, [isHome])
 
   useEffect(() => {
     if (!CLOCK_FMT) return
@@ -115,7 +87,6 @@ export default function TopBar() {
             <a
               key={n.href}
               href={n.href}
-              onClick={(e) => handleHashClick(e, n.hash)}
               className="relative transition-colors before:opacity-40 before:content-['↗_'] hover:text-green"
             >
               {n.label}

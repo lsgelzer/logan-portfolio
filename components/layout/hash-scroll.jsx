@@ -25,6 +25,29 @@ function scrollToHash(hash, smooth = true) {
   return true
 }
 
+function handleHashLinkClick(e) {
+  const target = e.target.closest('a[href*="#"]')
+  if (!target) return
+  
+  const href = target.getAttribute('href')
+  if (!href) return
+  
+  const hashMatch = href.match(/#([^?]+)/)
+  if (!hashMatch) return
+  
+  const hash = hashMatch[1]
+  const hrefPath = href.split('#')[0] || '/'
+  const currentPath = window.location.pathname
+  
+  const isHashLink = hrefPath === '' || hrefPath === '/' || hrefPath === currentPath
+  
+  if (isHashLink && document.getElementById(hash)) {
+    e.preventDefault()
+    scrollToHash(`#${hash}`, true)
+    window.history.pushState(null, '', `#${hash}`)
+  }
+}
+
 export default function HashScroll() {
   const pathname = usePathname()
   const lastHash = useRef('')
@@ -110,6 +133,11 @@ export default function HashScroll() {
 
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [])
+
+  useEffect(() => {
+    document.addEventListener('click', handleHashLinkClick, true)
+    return () => document.removeEventListener('click', handleHashLinkClick, true)
   }, [])
 
   return null
